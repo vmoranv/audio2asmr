@@ -7,7 +7,7 @@ name = "audio2asmr"
 version = "0.1.0"
 description = "Audio-to-ASMR conversion toolkit (FFmpeg-backed)."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = {text = "MIT"}
 keywords = ["audio", "asmr", "ffmpeg", "signal-processing"]
 

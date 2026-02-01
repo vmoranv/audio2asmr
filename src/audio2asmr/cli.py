@@ -1,10 +1,35 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+from pathlib import Path
+from typing import Any
 
 from .core import asmrify
 from .presets import known_presets
+
+
+def _load_json_mapping(spec: str | None, *, name: str) -> dict[str, Any] | None:
+    if spec is None:
+        return None
+
+    s = spec.strip()
+    if not s:
+        return None
+
+    if s.startswith("@"):
+        path = Path(s[1:])
+        data = json.loads(path.read_text(encoding="utf-8"))
+    elif s.startswith("{"):
+        data = json.loads(s)
+    else:
+        path = Path(s)
+        data = json.loads(path.read_text(encoding="utf-8"))
+
+    if not isinstance(data, dict):
+        raise ValueError(f"{name} must be a JSON object (mapping/dict)")
+    return data
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -19,6 +44,14 @@ def build_parser() -> argparse.ArgumentParser:
         default="light",
         choices=known_presets(),
         help="Tuning preset",
+    )
+    p.add_argument(
+        "--config",
+        help="JSON object (inline, @file, or file path) to override preset values, e.g. '{\"denoise\":0.6}'",
+    )
+    p.add_argument(
+        "--tuning",
+        help="JSON object (inline, @file, or file path) to override advanced tuning constants, e.g. '{\"limiter_limit\":0.95}'",
     )
 
     p.add_argument(
@@ -61,12 +94,23 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    if argv is None:
+        argv = sys.argv[1:]
+    if len(argv) == 0:
+        parser.print_help()
+        return 0
+
+    args = parser.parse_args(argv)
     try:
+        config_overrides = _load_json_mapping(args.config, name="--config")
+        tuning_overrides = _load_json_mapping(args.tuning, name="--tuning")
         asmrify(
             args.input,
             args.output,
             preset=args.preset,
+            preset_overrides=config_overrides,
+            tuning=tuning_overrides,
             tempo=args.tempo,
             denoise=args.denoise,
             binaural=args.binaural,
